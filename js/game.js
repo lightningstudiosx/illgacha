@@ -21,23 +21,29 @@
       nextAt: capped ? null : p.lastClaim + (k + 1) * P + MARGIN, progress: capped ? 1 : ((now - p.lastClaim - MARGIN) % P) / P };
   };
 
+  // owned / holo / pct are for the ILL set (as before); tp* are the TPLL set; copies / dupes / allHolo cover both.
   G.summary = function (doc) {
     const cards = (doc && doc.cards) || {};
-    let owned = 0, holo = 0, copies = 0, dupes = 0;
+    let owned = 0, holo = 0, copies = 0, dupes = 0, tpOwned = 0, tpHolo = 0;
     for (const id in cards) {
-      if (!D.get(id)) continue;
-      owned++; copies += cards[id].n; dupes += cards[id].n - 1;
-      if (cards[id].holo > 0) holo++;
+      const lv = D.get(id);
+      if (!lv) continue;
+      copies += cards[id].n; dupes += cards[id].n - 1;
+      if (lv.set === 'tpll') { tpOwned++; if (cards[id].holo > 0) tpHolo++; } else { owned++; if (cards[id].holo > 0) holo++; }
     }
     const st = (doc && doc.stats) || {};
     return { owned, holo, copies, dupes, total: D.levels.length, opened: st.opened || 0, dust: (doc && doc.dust) || 0,
-      bestRank: st.bestRank || null, pct: ILL.u.pct(owned, D.levels.length) };
+      bestRank: st.bestRank || null, pct: ILL.u.pct(owned, D.levels.length),
+      tpOwned, tpHolo, tpTotal: D.tpll.length, tpPct: ILL.u.pct(tpOwned, D.tpll.length), allHolo: holo + tpHolo };
   };
+  G.tpllUnlocked = (doc) => G.summary(doc).owned >= D.TPLL_UNLOCK;
 
   function lbEntry(doc) {
     const s = G.summary(doc);
-    return { name: doc.profile.name, icon: doc.profile.icon, owned: Object.keys(doc.cards || {}).length, holo: s.holo,
-      best: (doc.stats && doc.stats.bestRank) || 99999, t: NOW };
+    const e = { name: doc.profile.name, icon: doc.profile.icon, owned: s.owned, holo: s.allHolo, tp: s.tpOwned,
+      ap: ILL.ach ? ILL.ach.points(doc) : 0, best: (doc.stats && doc.stats.bestRank) || 99999, t: NOW };
+    if (doc.profile.title) e.title = doc.profile.title;
+    return e;
   }
   // Add the matching leaderboard entry (worked out from the state AFTER the patch) and send it.
   async function commit(patch) {
@@ -46,6 +52,7 @@
     const after = ILL.u.applyPatch(JSON.parse(JSON.stringify({ users: { [uid()]: store().doc || {} } })), patch, 0).users[uid()];
     patch['leaderboard/' + uid()] = lbEntry(after);
     await store().update(patch);
+    if (ILL.ach) setTimeout(() => ILL.ach.check(), 0);     // new achievements pop up after every save
     return after;
   }
   G.commit = commit;
@@ -54,18 +61,20 @@
   G.banned = () => !!(ILL.state && ILL.state.banned);
   const bannedErr = () => new Error('Your account is banned, so it can’t be changed.');
 
-  G.openPack = async function () {
+  G.openPack = async function (set) {
     const s = store(), doc = s.doc;
+    set = set === 'tpll' ? 'tpll' : 'ill';
     if (G.busy || !doc || !doc.packs) return null;
     if (G.banned()) throw bannedErr();
     const ps = G.packState(doc, s.now());
     if (ps.total < 1) throw new Error('No packs yet - the next one is on its way!');
+    if (set === 'tpll' && !G.tpllUnlocked(doc)) throw new Error('TPLL packs unlock at ' + D.TPLL_UNLOCK + ' different ILL cards.');
     G.busy = true;
     try {
       const patch = {};
       if (ps.timer > 0) { patch[U('packs/stored')] = ps.timer - 1; patch[U('packs/lastClaim')] = ps.newLast; }
       else { patch[U('packs/stored')] = 0; patch[U('packs/lastClaim')] = ps.newLast; patch[U('packs/extra')] = ps.extra - 1; }
-      const pulls = D.rollPack(rand, SIZE);
+      const pulls = D.rollPack(rand, SIZE, set);
       const cards = doc.cards || {}, next = {};
       let holos = 0, best = (doc.stats && doc.stats.bestRank) || 99999, bestId = doc.stats && doc.stats.bestId;
       pulls.forEach((c) => {
@@ -73,8 +82,8 @@
         c.isNew = !cards[c.id] && !next[c.id];
         next[c.id] = { n: old.n + 1, holo: old.holo + (c.holo ? 1 : 0), t: NOW };
         if (c.holo) holos++;
-        const r = D.get(c.id).rank;
-        if (r < best) { best = r; bestId = c.id; }
+        const lv = D.get(c.id);
+        if (lv.set === 'ill' && lv.rank < best) { best = lv.rank; bestId = c.id; }   // "rarest pull" is an ILL rank
       });
       for (const id in next) patch[U('cards/' + id)] = next[id];
       patch[U('stats/opened')] = (doc.stats.opened || 0) + 1;
@@ -117,7 +126,7 @@
     const old = (doc.cards && doc.cards[id]) || { n: 0, holo: 0 };
     const patch = { [U('cards/' + id)]: { n: old.n + 1, holo: old.holo, t: NOW },
       [U('stats/crafted')]: (doc.stats.crafted || 0) + 1, [U('dust')]: doc.dust - cost };
-    if (lv.rank < (doc.stats.bestRank || 99999)) { patch[U('stats/bestRank')] = lv.rank; patch[U('stats/bestId')] = id; }
+    if (lv.set === 'ill' && lv.rank < (doc.stats.bestRank || 99999)) { patch[U('stats/bestRank')] = lv.rank; patch[U('stats/bestId')] = id; }
     G.busy = true;
     try { await commit(patch); } finally { G.busy = false; }
     return true;

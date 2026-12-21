@@ -44,8 +44,13 @@ class ExistingRules(unittest.TestCase):
     def test_merged_keeps_existing_rules_exactly(self):
         merged = json.loads((ROOT / 'firebase/database.rules.json').read_text())
         existing = json.loads((ROOT / 'firebase/existing.rules.json').read_text())
-        orig = Path(r'C:\Users\aliev\kaifun-copperline\newgames\buildaroblox\firebase_rules.json')
-        if orig.exists(): self.assertEqual(existing, json.loads(orig.read_text()))
+        # existing.rules.json = every live rule that is not ILL Gacha's: Build a Roblox's, plus kaifun.fun's visit counter
+        bar = Path(r'C:\Users\aliev\kaifun-copperline\newgames\buildaroblox\firebase_rules.json')
+        if bar.exists():
+            for k, v in json.loads(bar.read_text())['rules'].items(): self.assertEqual(existing['rules'].get(k), v, k)
+        visits = Path(r'C:\Users\aliev\kaifun-site\_ev\firebase-rules-with-visits.json')
+        if visits.exists():
+            for k in ('visits', 'submissions'): self.assertEqual(existing['rules'].get(k), json.loads(visits.read_text())['rules'][k], k)
         rest = {k: v for k, v in merged['rules'].items() if k != 'illgacha'}
         self.assertEqual(rest, existing['rules'])
         self.assertEqual(list(merged['rules'])[:-1], list(existing['rules']))
@@ -126,6 +131,35 @@ class Leaderboard(Base):
         self.ok({'leaderboard/' + UID: self.entry()}, T0 + 2)
         self.no({'users/%s/stats/bestId' % UID: '77'}, T0 + 3)        # must own the card
 
+
+
+class TpllAndAwards(Base):
+    """The TPLL set (card ids 't' + hex), player titles, 48 icons, TPLL count and points on the board."""
+    def entry(self, **kw):
+        e = {'name': 'Cube Kid', 'icon': 3, 'owned': 1, 'holo': 0, 'best': 40, 't': TS}; e.update(kw); return e
+    def test_tpll_cards(self):
+        self.ok(self.open_pack(T0 + 1, 9, T0, {'t1a2b3c4': (2, 0), 't00ff': (1, 1)}), T0 + 1)
+        self.no(self.open_pack(T0 + 2, 8, T0, {'tXYZ12': (1, 0)}), T0 + 2)       # not hex
+        self.no(self.open_pack(T0 + 2, 8, T0, {'t12': (1, 0)}), T0 + 2)          # too short
+        self.no(self.open_pack(T0 + 2, 8, T0, {'t123456789': (1, 0)}), T0 + 2)   # too long
+        self.no({'users/%s/stats/bestId' % UID: 't1a2b3c4', 'users/%s/stats/bestRank' % UID: 1}, T0 + 3)  # best pull is ILL only
+    def test_icons_and_titles(self):
+        self.ok({'users/%s/profile/icon' % UID: 47, 'users/%s/profile/title' % UID: 63}, T0 + 1)
+        self.no({'users/%s/profile/icon' % UID: 48}, T0 + 2)
+        self.no({'users/%s/profile/title' % UID: 64}, T0 + 2)
+        self.no({'users/%s/profile/title' % UID: 0}, T0 + 2)
+        self.no({'users/%s/profile/title' % UID: 'Boss'}, T0 + 2)
+        self.ok({'users/%s/profile/title' % UID: None}, T0 + 3)
+    def test_board_title_tp_points(self):
+        p = self.open_pack(T0 + 1, 9, T0, {'40': (1, 0), 't0abc': (4, 0)})
+        p['users/%s/stats/bestRank' % UID] = 40; p['users/%s/stats/bestId' % UID] = '40'
+        p['users/%s/profile/title' % UID] = 5
+        self.ok(p, T0 + 1)
+        self.ok({'leaderboard/' + UID: self.entry(title=5, tp=1, ap=145)}, T0 + 2)
+        self.no({'leaderboard/' + UID: self.entry(title=6)}, T0 + 3)              # must match the profile
+        self.no({'leaderboard/' + UID: self.entry(tp=6)}, T0 + 3)                 # more TPLL cards than 5 per pack opened
+        self.no({'leaderboard/' + UID: self.entry(ap=100001)}, T0 + 3)
+        self.no({'leaderboard/' + UID: self.entry(icon=48)}, T0 + 3)
 
 class Codes(Base):
     codes = [{'hash': TEST_CODE_HASH, 'packs': 3}]

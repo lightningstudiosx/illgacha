@@ -139,23 +139,23 @@
       chosen.textContent = '';
       const lv = st.card && D.get(st.card);
       give.disabled = !lv;
-      if (lv) chosen.append(h('span', { style: { color: lv.rarity.color } }, h('b', '#' + lv.rank + ' '), lv.name), h('small', ' · ' + lv.rarity.name));
+      if (lv) chosen.append(h('span', { style: { color: lv.rarity.color } }, h('b', '#' + lv.rank + ' '), lv.name), h('small', ' · ' + D.set(lv.set).short + ' ' + lv.rarity.name));
       else chosen.append(h('span.muted', 'No level picked yet.'));
     };
     const search = () => {
       const q = st.cardQ.trim().toLowerCase().replace(/^#/, '');
       results.textContent = '';
       if (!q) return;
-      const hits = D.levels.filter((lv) => String(lv.rank) === q || lv.name.toLowerCase().includes(q))
-        .sort((a, b) => (String(b.rank) === q) - (String(a.rank) === q) || a.rank - b.rank).slice(0, 8);
+      const hits = D.all.filter((lv) => String(lv.rank) === q || lv.name.toLowerCase().includes(q))     // both sets, ILL first
+        .sort((a, b) => (String(b.rank) === q) - (String(a.rank) === q) || (a.set === 'tpll') - (b.set === 'tpll') || a.rank - b.rank).slice(0, 10);
       if (!hits.length) results.append(h('p.muted', 'No level called that.'));
       hits.forEach((lv) => results.append(h('button.adm-result' + (st.card === lv.id ? '.on' : ''), { type: 'button', role: 'option', 'data-id': lv.id,
         'aria-selected': String(st.card === lv.id), onclick: () => { st.card = lv.id; paintChosen(); search(); } },
-        h('b', '#' + lv.rank), h('span', lv.name), h('small', { style: { color: lv.rarity.color } }, lv.rarity.name))));
+        h('b', D.set(lv.set).short + ' #' + lv.rank), h('span', lv.name), h('small', { style: { color: lv.rarity.color } }, lv.rarity.name))));
     };
     const box = h('section.panel',
       h('h2', 'Give a card'),
-      h('input', { id: 'admCardSearch', type: 'search', placeholder: 'Level name or ILL rank, e.g. 42', value: st.cardQ, 'aria-label': 'Find a level', autocomplete: 'off',
+      h('input', { id: 'admCardSearch', type: 'search', placeholder: 'Level name or rank (ILL or TPLL), e.g. 42', value: st.cardQ, 'aria-label': 'Find a level', autocomplete: 'off',
         oninput: (e) => { st.cardQ = e.target.value; search(); } }),
       results, chosen,
       h('label.check', h('input', { type: 'checkbox', id: 'admCardHolo', checked: st.holo ? true : null, onchange: (e) => { st.holo = e.target.checked; } }), ' Make it holo'),
@@ -175,7 +175,7 @@
       return h('div.tier-row', h('span.tier-name', { style: { color: r.color } }, r.name),
         h('div.bar', h('i', { style: { width: (all.length ? got / all.length * 100 : 0) + '%', background: r.color } })), h('span.tier-num', got + '/' + all.length));
     });
-    const rarest = Object.keys(cards).map((id) => D.get(id)).filter(Boolean).sort((a, b) => a.rank - b.rank).slice(0, 6);
+    const rarest = Object.keys(cards).map((id) => D.get(id)).filter((lv) => lv && lv.set === 'ill').sort((a, b) => a.rank - b.rank).slice(0, 6);
     const copyBtn = h('button.btn.small.ghost', { type: 'button', onclick: () => {
       (navigator.clipboard ? navigator.clipboard.writeText(uid) : Promise.reject()).then(() => toast('Player id copied', 'good'), () => toast(uid));
     } }, 'Copy id');
@@ -216,7 +216,8 @@
             h('div.big-pct', h('b', p.pct + '%'), h('span', 'complete')),
             h('div.bar.main', h('i', { style: { width: p.pct + '%' } })),
             h('div.stat-grid.adm-stats',
-              h('div', h('b', { id: 'admPOwned' }, fmt(p.owned)), h('span', 'of ' + fmt(D.levels.length) + ' cards')),
+              h('div', h('b', { id: 'admPOwned' }, fmt(p.owned)), h('span', 'of ' + fmt(D.levels.length) + ' ILL cards')),
+              h('div', h('b', fmt(p.tp)), h('span', 'of ' + fmt(D.tpll.length) + ' TPLL cards')),
               h('div', h('b', fmt(p.copies)), h('span', 'copies')),
               h('div', h('b', { id: 'admPHolo' }, fmt(p.holo)), h('span', 'holo cards')),
               h('div', h('b', fmt(p.opened)), h('span', 'packs opened')),

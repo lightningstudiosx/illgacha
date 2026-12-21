@@ -72,10 +72,15 @@
     return { ok: false, msg: 'That code is not valid.' };
   };
 
-  G.setProfile = async function (name, icon) {
+  // Icons past the free ones and titles come from achievements (ILL.ach); only unlocked ones can be picked.
+  G.setProfile = async function (name, icon, title) {
     name = String(name || '').trim().replace(/\s+/g, ' ');
     if (!/^[A-Za-z0-9 _.-]{2,20}$/.test(name)) throw new Error('Names are 2-20 letters, numbers, spaces, _ . or -');
-    await commit({ [U('profile/name')]: name, [U('profile/icon')]: icon | 0 });
+    const got = ILL.ach.compute(store().doc);
+    icon = icon | 0; title = title | 0;
+    if (!got.icons.has(icon)) throw new Error('That icon is still locked.');
+    if (!got.titles.has(title)) throw new Error('That title is still locked.');
+    await commit({ [U('profile/name')]: name, [U('profile/icon')]: icon, [U('profile/title')]: title || null });
     return true;
   };
 })(window.ILL);

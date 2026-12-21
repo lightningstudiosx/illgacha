@@ -18,6 +18,9 @@ FB = ROOT / 'firebase'
 P = 600000          # one pack every 10 minutes (ms) - must match js/config.js
 MAXS = 10           # timer packs are capped at 10
 REWARDS = (1, 2, 3, 5, 10)
+ICONS = 48          # player icons 0-47 (js/art.js); 16+ are unlocked by achievements in the browser
+TITLES = 63         # profile titles 1-63 (js/achievements.js), 0 = none is stored as no title
+CARD_ID = r"/^([0-9]{1,6}|t[0-9a-f]{4,8})$/"     # ILL level ids, or 't' + hash for TPLL cards (tools/fetch_tpll.py)
 _ADMIN_FILE = FB / 'admin.local.json'   # git-ignored: the email must never be committed (the repo is public)
 if not _ADMIN_FILE.exists():
     raise SystemExit('Missing firebase/admin.local.json - create it as {"email": "you@gmail.com"} (it is git-ignored)')
@@ -75,7 +78,7 @@ def illgacha_rules(codes):
     nh, oh = "newData.child('holo').val()", "(data.exists() ? data.child('holo').val() : 0)"
     dust_d = "(%s.child('dust').val() - %s.child('dust').val())" % (U, OU)
     gift = lambda u: "(%s.child('stats/gifted').exists() ? %s.child('stats/gifted').val() : 0)" % (u, u)
-    card_ok = ("$id.matches(/^[0-9]{1,6}$/) && newData.hasChildren(['n', 'holo', 't']) && ("
+    card_ok = ("$id.matches(" + CARD_ID + ") && newData.hasChildren(['n', 'holo', 't']) && ("
                "(%(nn)s > %(on)s && %(nn)s - %(on)s <= 5 && newData.child('t').val() === now && (%(dO)s === 1 || (%(dC)s === 1 && %(nn)s - %(on)s === 1)))"
                " || (%(nn)s < %(on)s && %(dust)s > 0 && %(dD)s >= %(on)s - %(nn)s) || %(nn)s === %(on)s"
                " || (%(adm)s && %(nn)s === %(on)s + 1 && newData.child('t').val() === now && %(gN)s - %(gO)s === 1))"
@@ -96,7 +99,9 @@ def illgacha_rules(codes):
              " && newData.child('icon').val() === %(u)s.child('profile/icon').val()"
              " && newData.child('owned').val() <= 5 * %(u)s.child('stats/opened').val() + %(u)s.child('stats/crafted').val() + %(g)s"
              " && newData.child('holo').val() <= %(u)s.child('stats/holos').val()"
-             " && newData.child('best').val() === (%(u)s.child('stats/bestRank').exists() ? %(u)s.child('stats/bestRank').val() : 99999)") % {'u': LU, 'g': gift(LU)}
+             " && newData.child('best').val() === (%(u)s.child('stats/bestRank').exists() ? %(u)s.child('stats/bestRank').val() : 99999)"
+             " && (!newData.child('title').exists() || newData.child('title').val() === %(u)s.child('profile/title').val())"
+             " && (!newData.child('tp').exists() || newData.child('tp').val() <= 5 * %(u)s.child('stats/opened').val() + %(u)s.child('stats/crafted').val() + %(g)s)") % {'u': LU, 'g': gift(LU)}
     no = {'.validate': False}
     text = lambda lo, hi: "newData.isString() && newData.val().length >= %d && newData.val().length <= %d" % (lo, hi)
     past = "newData.isNumber() && newData.val() <= now"
@@ -114,7 +119,7 @@ def illgacha_rules(codes):
             '.validate': "$uid.matches(/^[A-Za-z0-9]{6,128}$/)",
             'profile': {'.write': own, '.validate': "newData.hasChildren(['name', 'icon'])",
                         'name': {'.validate': "newData.isString() && newData.val().length >= 2 && newData.val().length <= 20 && newData.val().matches(/^[A-Za-z0-9 _.-]+$/)"},
-                        'icon': {'.validate': integer(0, 15)}, '$other': no},
+                        'icon': {'.validate': integer(0, ICONS - 1)}, 'title': {'.validate': integer(1, TITLES)}, '$other': no},
             'packs': {'.write': own, '.validate': "newData.hasChildren(['stored', 'lastClaim', 'extra', 'granted']) && " + packs_ok,
                       'stored': {'.validate': integer(0, MAXS)},
                       'lastClaim': {'.validate': "newData.isNumber() && newData.val() <= now"},
@@ -141,9 +146,10 @@ def illgacha_rules(codes):
                                 '.validate': "$h.matches(/^[0-9a-f]{64}$/) && !data.exists() && newData.hasChildren(['packs', 't']) && newData.child('t').val() === now && newData.parent().parent().child('packs/lastCode').val() === $h && (" + codes_expr(codes) + " || " + db_code + ")",
                                 'packs': {'.validate': integer(1, 10)}, 't': {'.validate': 'newData.val() === now'}, '$other': no}},
             '$other': no}},
-        'leaderboard': {'.indexOn': ['owned', 'holo', 'best'], '$uid': {
+        'leaderboard': {'.indexOn': ['owned', 'holo', 'best', 'tp', 'ap'], '$uid': {
             '.write': "(auth != null && auth.uid === $uid && " + NOT_BANNED + ") || " + ADM, '.validate': lb_ok,
-            'name': {'.validate': 'newData.isString()'}, 'icon': {'.validate': integer(0, 15)},
+            'name': {'.validate': 'newData.isString()'}, 'icon': {'.validate': integer(0, ICONS - 1)},
+            'title': {'.validate': integer(1, TITLES)}, 'tp': {'.validate': integer(0, 100000)}, 'ap': {'.validate': integer(0, 100000)},
             'owned': {'.validate': integer(0, 100000)}, 'holo': {'.validate': integer(0, 100000)},
             'best': {'.validate': integer(1, 99999)}, 't': {'.validate': 'newData.val() === now'}, '$other': no}},
         # ---- written by the admin panel (the whole database is public to read, so nothing secret goes here) ----

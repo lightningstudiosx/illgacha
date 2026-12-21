@@ -215,12 +215,14 @@ class Site(unittest.TestCase):
         for _ in range(3): page.click('.po-stage'); page.wait_for_timeout(200)
         page.wait_for_timeout(800); page.screenshot(path=str(SHOTS / 'phone-pack.png'))
         page.click('button:has-text("Reveal all")'); page.wait_for_selector('.pack-overlay[data-phase=done]'); page.click('#doneBtn')
-        for route in ['collection', 'index', 'craft', 'leaderboard', 'profile', 'about']:
-            page.click('nav.tabs a[data-route="%s"]' % route) if route != 'about' else page.goto(self.base + '?demo#/about')
+        for route in ['collection', 'index', 'craft', 'awards', 'leaderboard', 'profile', 'about']:
+            if route == 'about': page.goto(self.base + '?demo#/about')
+            elif route == 'profile': page.click('a.user-chip')          # the phone tab bar has Awards; Profile is the player button
+            else: page.click('nav.tabs a[data-route="%s"]' % route)
             page.wait_for_selector('#view section')
             page.wait_for_timeout(250)
             self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 390, 'sideways scroll on ' + route)
-            if route in ('index', 'craft'): page.screenshot(path=str(SHOTS / ('phone-%s.png' % route)))
+            if route in ('index', 'craft', 'awards'): page.screenshot(path=str(SHOTS / ('phone-%s.png' % route)))
 
     def test_6_firebase_mode_smoke(self):
         """With a filled-in (FAKE) config the site loads the pinned Firebase SDK and shows Google sign-in.
@@ -326,18 +328,28 @@ class Site(unittest.TestCase):
         page.fill('#admCardSearch', 'Tax Evasion')
         page.click('#admCardResults .adm-result[data-id="%s"]' % tax)
         expect(page.locator('#admCardChosen')).to_contain_text('Tax Evasion')
+        had = bot()['cards'].get(tax, {'n': 0, 'holo': 0})               # the pretend player may own it already
         page.check('#admCardHolo'); page.click('#admGiveCard')
         expect(page.locator('#admPGifted')).to_have_text('1')
         b = bot()
-        self.assertEqual((b['cards'][tax]['n'], b['cards'][tax]['holo']), (1, 1))
+        self.assertEqual((b['cards'][tax]['n'], b['cards'][tax]['holo']), (had['n'] + 1, had['holo'] + 1))
         self.assertEqual(b['stats']['gifted'], 1)
         lb = self.il(page)['leaderboard']['bot0001xx']
-        self.assertEqual(lb['owned'], len(b['cards'])); self.assertEqual(lb['holo'], sum(1 for c in b['cards'].values() if c['holo'] > 0))
+        self.assertEqual(lb['owned'], sum(1 for k in b['cards'] if not k.startswith('t')))   # ILL cards; TPLL ids start with t
+        self.assertEqual(lb['tp'], sum(1 for k in b['cards'] if k.startswith('t')))
+        self.assertEqual(lb['holo'], sum(1 for c in b['cards'].values() if c['holo'] > 0))
         # and by rank
         page.fill('#admCardSearch', '#5'); page.click('#admCardResults .adm-result >> nth=0')
         expect(page.locator('#admCardChosen')).to_contain_text('#5 ')
         page.uncheck('#admCardHolo'); page.click('#admGiveCard')
         expect(page.locator('#admPGifted')).to_have_text('2')
+        # and a TPLL card (the hardest one, which the pretend players don't have)
+        tp0, top = self.il(page)['leaderboard']['bot0001xx'].get('tp', 0), page.evaluate('ILL.data.tpll[0]')
+        page.fill('#admCardSearch', top['name']); page.click('#admCardResults .adm-result[data-id="%s"]' % top['id'])
+        expect(page.locator('#admCardChosen')).to_contain_text('TPLL')
+        page.click('#admGiveCard'); expect(page.locator('#admPGifted')).to_have_text('3')
+        self.assertEqual(bot()['cards'][top['id']]['n'], 1)
+        self.assertEqual(self.il(page)['leaderboard']['bot0001xx']['tp'], tp0 + 1)
         self.assertEqual(bot()['stats']['bestRank'], 5)
         page.evaluate('window.scrollTo(0, 0)'); page.wait_for_timeout(400)
         page.screenshot(path=str(SHOTS / 'admin-player.png'), full_page=True)

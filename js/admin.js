@@ -30,16 +30,18 @@
   function row(uid, u, lb, ban) {
     u = u || {};
     const cards = u.cards || {}, st = u.stats || {};
-    let owned = 0, copies = 0, holo = 0, lastCard = 0;
+    let owned = 0, tp = 0, copies = 0, holo = 0, lastCard = 0;
     for (const id in cards) {
-      if (!D.get(id)) continue;
-      owned++; copies += cards[id].n || 0;
+      const lv = D.get(id);
+      if (!lv) continue;
+      if (lv.set === 'tpll') tp++; else owned++;          // "owned" is ILL cards, like the leaderboard
+      copies += cards[id].n || 0;
       if (cards[id].holo > 0) holo++;
       lastCard = Math.max(lastCard, cards[id].t || 0);
     }
     const p = u.profile || {};
     return { uid, name: p.name || (lb && lb.name) || '(no save)', icon: (p.icon != null ? p.icon : lb && lb.icon) | 0,
-      owned, copies, holo, pct: pct(owned, D.levels.length), opened: st.opened || 0, holos: st.holos || 0, dust: u.dust || 0,
+      owned, tp, copies, holo, pct: pct(owned, D.levels.length), opened: st.opened || 0, holos: st.holos || 0, dust: u.dust || 0,
       crafted: st.crafted || 0, dusted: st.dusted || 0, gifted: st.gifted || 0, bestRank: st.bestRank || null,
       extra: (u.packs && u.packs.extra) || 0, joined: st.joined || null, last: Math.max((lb && lb.t) || 0, lastCard) || null,
       banned: ban || null, onBoard: !!lb, hasSave: !!(u.packs && u.stats), freeId: (u.packs && u.packs.freeId) || 0 };
@@ -81,7 +83,8 @@
     if (old.n >= 9999) throw new Error('They already have the most copies of that card.');
     const patch = { [P + 'cards/' + id]: { n: old.n + 1, holo: old.holo + (holo ? 1 : 0), t: NOW }, [P + 'stats/gifted']: (u.stats.gifted || 0) + 1 };
     if (holo) patch[P + 'stats/holos'] = (u.stats.holos || 0) + 1;
-    if (lv.rank < (u.stats.bestRank || 99999)) { patch[P + 'stats/bestRank'] = lv.rank; patch[P + 'stats/bestId'] = lv.id; }
+    if (lv.set === 'ill' && lv.rank < (u.stats.bestRank || 99999)) {   // "rarest pull" is an ILL rank
+      patch[P + 'stats/bestRank'] = lv.rank; patch[P + 'stats/bestId'] = lv.id; }
     if (u.profile && A.data && A.data.board[uid]) {   // keep their leaderboard row in step
       const after = ILL.u.applyPatch({ users: { [uid]: JSON.parse(JSON.stringify(u)) } }, patch, 0).users[uid];
       patch['leaderboard/' + uid] = ILL.game.lbEntry(after);

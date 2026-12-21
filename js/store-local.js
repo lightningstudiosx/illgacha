@@ -30,14 +30,20 @@
         cards[ILL.data.byRank.get(r).id] = { n, holo: k < holo ? 1 : 0, t: now - (i * 3 + (k % 5)) * HOUR - 60000 };
         copies += n;
       });
-      const opened = Math.ceil(copies / 5) + i, icon = (i * 5) % 16;
+      // the top bots also have some TPLL cards (the easiest ones first)
+      const tpN = Math.max(0, 60 - i * 7), tpLv = tpN ? ILL.data.tpll.slice(-tpN) : [];
+      tpLv.forEach((lv, k) => { cards[lv.id] = { n: 1, holo: 0, t: now - (i * 3 + (k % 7)) * HOUR - 90000 }; copies += 1; });
+      const opened = Math.ceil(copies / 5) + i, icon = i < 6 ? 16 + i * 3 : (i * 5) % 16;
+      const title = [6, 3, 8, 14, 7, 1, 0, 12, 0, 17][i] || 0;
       users[botId(i)] = {
-        profile: { name, icon },
+        profile: title ? { name, icon, title } : { name, icon },
         packs: { stored: i % 10, lastClaim: now - i * 7 * 60000, extra: 0, granted: 0 },
         stats: { opened, holos: holo, dusted: 0, crafted: 0, bestRank: BEST[i], bestId: ILL.data.byRank.get(BEST[i]).id,
           joined: now - Math.round((i + 1) * 1.7 * DAY) },
         dust: i * 15, cards };
-      lb[botId(i)] = { name, icon, owned: ranks.length, holo, best: BEST[i], t: now - Math.round(i * 2.5 * HOUR) - 60000 };
+      const ap = ILL.ach ? ILL.ach.points(users[botId(i)]) : 0;
+      lb[botId(i)] = Object.assign({ name, icon, owned: ranks.length, holo, tp: tpLv.length, ap, best: BEST[i], t: now - Math.round(i * 2.5 * HOUR) - 60000 },
+        title ? { title } : {});
     });
     return { users, lb };
   }
@@ -53,7 +59,7 @@
     let db = store.get(KEY, null);
     if (!db || typeof db !== 'object' || !db.illgacha) db = fresh(Date.now());
     if (!db.illgacha.users) db.illgacha.users = {};
-    if (!db.illgacha.users[botId(0)]) {             // older demo saves had leaderboard-only bots
+    if (!db.illgacha.users[botId(0)] || !((db.illgacha.leaderboard || {})[botId(0)] || {}).ap) {   // older demo saves: refresh the bots
       const b = seedBots(Date.now());
       Object.assign(db.illgacha.users, b.users);
       db.illgacha.leaderboard = Object.assign(db.illgacha.leaderboard || {}, b.lb);
@@ -127,7 +133,7 @@
       },
       async board(field, n) {
         const rows = Object.entries(db.illgacha.leaderboard || {}).map(([uid, e]) => Object.assign({ uid }, e));
-        rows.sort((a, b) => field === 'best' ? a.best - b.best : b[field] - a[field]);
+        rows.sort((a, b) => field === 'best' ? a.best - b.best : (b[field] || 0) - (a[field] || 0));
         return rows.slice(0, n || 50);
       }
     };

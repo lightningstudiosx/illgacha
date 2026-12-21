@@ -3,7 +3,7 @@
   'use strict';
   const { h, fmt } = ILL.u;
   const D = ILL.data;
-  const st = { q: '', rarity: 'all', page: 0 };
+  const st = { set: 'ill', q: '', rarity: 'all', page: 0 };
   const PER = 12;
 
   async function run(fn, okMsg) {
@@ -38,13 +38,16 @@
   function craftPanel(doc, view) {
     const cards = (doc && doc.cards) || {}, dust = (doc && doc.dust) || 0;
     const q = st.q.trim().toLowerCase();
-    const missing = D.levels.filter((lv) => !cards[lv.id] && (st.rarity === 'all' || lv.rarity.key === st.rarity) &&
+    const missing = D.set(st.set).levels.filter((lv) => !cards[lv.id] && (st.rarity === 'all' || lv.rarity.key === st.rarity) &&
       (!q || lv.name.toLowerCase().includes(q) || String(lv.rank) === q));
     const pages = Math.max(1, Math.ceil(missing.length / PER));
     st.page = Math.min(st.page, pages - 1);
     const redraw = () => { view.textContent = ''; render(view); const i = view.querySelector('#craftSearch'); if (i && st.q) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } };
     return h('section.panel.craft-panel',
-      h('h2', 'Craft a card'),
+      h('div.panel-head', h('h2', 'Craft a card'),
+        h('div.set-tabs.small', { role: 'tablist', 'aria-label': 'Card set' }, ['ill', 'tpll'].map((k) => h('button.set-tab.st-' + k + (k === st.set ? '.on' : ''),
+          { type: 'button', role: 'tab', 'aria-selected': String(k === st.set), onclick: () => { st.set = k; st.page = 0; redraw(); } },
+          ILL.art.setMark(k, 16), h('b', D.set(k).short))))),
       h('div.cost-table', D.RARITIES.map((r) => h('span.cost', { style: { borderColor: r.color } }, h('b', { style: { color: r.color } }, r.name), ' ' + fmt(r.craft)))),
       h('div.toolbar',
         h('input', { id: 'craftSearch', type: 'search', placeholder: 'Find a missing level', value: st.q, 'aria-label': 'Find a missing level',
