@@ -38,7 +38,7 @@ pretends that player is the admin, to try the admin panel.
 | `js/admin.js`, `js/page-admin.js`, `css/admin.css` | admin actions (each also writes `adminlog`) and the admin panel page |
 | `js/pack-open.js`, `js/page-*.js`, `js/app.js` | pack animation + card popup, the pages, router/boot |
 | `data/levels.json` | snapshot of the ILL (see below) |
-| `firebase/` | rules: `existing.rules.json` (other game, copied verbatim), `illgacha.rules.json`, merged `database.rules.json`, `admin.local.json` (admin email) - all three generated/private files are git-ignored; run `tools/build_rules.py` |
+| `firebase/` | rules: `existing.rules.json` (every non-illgacha rule that is live: Build a Roblox + kaifun.fun visits/submissions, copied verbatim), `illgacha.rules.json`, merged `database.rules.json`, `admin.local.json` (admin email) - all three generated/private files are git-ignored; run `tools/build_rules.py` |
 | `tools/` | `fetch_ill.py` (refresh data), `build_rules.py` (make rules), `add_code.py` (make a redeem code) |
 | `tests/` | `test_site.py` (Playwright), `test_rules.py` + `rules_db.py` + `rules_engine.py` (rules checker) |
 | `shots/` | screenshots made by the tests |

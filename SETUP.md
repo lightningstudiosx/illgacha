@@ -43,6 +43,9 @@ to the address, like `https://illgacha.kaifun.fun/?demo`.
 
 Your database is shared with your other game, so the rules file in this folder contains **both**:
 your other game's rules (copied exactly, nothing changed) **plus** the new `illgacha` rules.
+`firebase/existing.rules.json` must always match everything live in the console except `illgacha`
+(today: Build a Roblox's `wall`/`blocks`/`web`/`rbx` and kaifun.fun's `visits`/`submissions`).
+If another site adds rules to this database, add them to that file too, or pasting will delete them.
 
 1. In the Firebase console click **Build -> Realtime Database**, then the **Rules** tab.
 2. Run `python -I tools/build_rules.py` (it makes the rules files, which stay on your PC only), then open `firebase/database.rules.json` from this folder, select everything (Ctrl+A), copy (Ctrl+C).

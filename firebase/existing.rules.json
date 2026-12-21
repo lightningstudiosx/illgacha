@@ -129,6 +129,74 @@
           ".validate": false
         }
       }
+    },
+    "visits": {
+      ".read": true,
+      "total": {
+        ".write": true,
+        ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1"
+      },
+      "unique": {
+        ".write": true,
+        ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1"
+      },
+      "live": {
+        "$sid": {
+          ".write": "$sid.matches(/^[a-z0-9]{10,24}$/)",
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        }
+      },
+      "board": {
+        ".indexOn": [
+          "n"
+        ],
+        "$vid": {
+          ".write": "$vid.matches(/^[a-z0-9]{10,24}$/) && newData.exists()",
+          ".validate": "newData.hasChildren(['name', 'n', 'last']) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 16 && newData.child('n').isNumber() && newData.child('last').isNumber() && ((newData.child('n').val() === (data.exists() ? data.child('n').val() : 0) + 1 && newData.child('last').val() === now && (!data.exists() || now - data.child('last').val() >= 1800000)) || (data.exists() && newData.child('n').val() === data.child('n').val() && newData.child('last').val() === data.child('last').val()))",
+          "name": {
+            ".validate": "newData.isString()"
+          },
+          "n": {
+            ".validate": "newData.isNumber()"
+          },
+          "last": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "submissions": {
+      ".indexOn": [
+        "t"
+      ],
+      "$id": {
+        ".write": "!data.exists() && newData.exists() && $id.matches(/^[a-z0-9]{12,24}$/)",
+        ".validate": "newData.hasChildren(['title', 'by', 'code', 't'])",
+        "title": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+        },
+        "by": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+        },
+        "desc": {
+          ".validate": "newData.isString() && newData.val().length <= 300"
+        },
+        "code": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 300000"
+        },
+        "thumb": {
+          ".validate": "newData.isString() && newData.val().length <= 300000 && newData.val().beginsWith('data:image/')"
+        },
+        "t": {
+          ".validate": "newData.val() === now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }

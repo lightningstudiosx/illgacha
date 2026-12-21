@@ -3,7 +3,7 @@
   python -I tools/build_rules.py
 writes
   firebase/illgacha.rules.json   only the new "illgacha" part (for reading / reviewing)
-  firebase/database.rules.json   firebase/existing.rules.json (the other game's rules, untouched) + "illgacha"
+  firebase/database.rules.json   firebase/existing.rules.json (all live non-illgacha rules: Build a Roblox + kaifun.fun visits/submissions, untouched) + "illgacha"
 The admin's Google email comes from firebase/admin.local.json (git-ignored). Because the rules contain that email,
 ALL generated rules files are git-ignored too: they exist only on the owner's PC and are pasted into the console.
 And, ONLY if firebase/codes.local.json exists (it is git-ignored, made by tools/add_code.py):
